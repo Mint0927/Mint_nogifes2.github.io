@@ -78,3 +78,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 /* 固定値は入力欄と区別する */
 .fixed-hours{display:inline-flex;align-items:center;justify-content:flex-end;width:76px;height:36px;padding:5px 8px;background:var(--purple-tint);border:1px solid var(--line);border-radius:8px;color:var(--purple-dark);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
 @media(max-height:700px) and (max-width:599px){.fixed-hours{height:33px}}
+
+.full-bg-toggle{display:flex;align-items:center;gap:9px;padding:10px 12px;min-height:42px;color:var(--purple-dark);font-weight:700;cursor:pointer}
+.full-bg-toggle input{width:19px;height:19px;margin:0;accent-color:var(--purple);flex:none}
+#fullBGNote{padding:0 4px}
+.result-mode{margin:0 0 7px;font-size:12px;font-weight:650;color:var(--purple-dark)}
+@media(max-height:700px) and (max-width:599px){.full-bg-toggle{min-height:33px;padding:6px 11px}.full-bg-toggle input{width:17px;height:17px}}
