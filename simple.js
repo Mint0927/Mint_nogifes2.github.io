@@ -1,14 +1,22 @@
 'use strict';
 const SONGS=[['最後のTight Hug',212,81],['サヨナラの意味（向井葉月セレモニー）',213,81],['三番目の風',214,81],['渋谷ブルース',200,75]];
-const TABLE={81:[930,898,868,836,806,774],75:[858,828,800,772,744,714]}, COST=875,CAP=99999,KEY='nogifes_simple_v87';
+const TABLE={81:[930,898,868,836,806,774],75:[858,828,800,772,744,714]}, COST=875,CAP=99999,KEY='nogifes_simple_v91';
 const defaults=()=>({period:225,song:0,eventSeconds:140,bonus:0,network:26,accuracy:[100,0,0,0,0,0],daily:5,normalBG:0,eventBG:0});
 const pt=b=>1150*(1+b/100)+288;
+function timePlan(s){
+ const vals=[s.daily,s.normalBG,s.eventBG];
+ if(vals.some(v=>!Number.isFinite(v)||v<0||v>24))throw Error('各プレイ時間を0〜24時間の範囲で入力してください。');
+ const manual=s.daily-s.normalBG-s.eventBG;
+ if(manual < -1e-9)throw Error('バクグラの合計が合計プレイ時間を超えています。');
+ const factor=s.period/24*3600,seconds=h=>Math.floor(h*factor+1e-7);
+ const budget=seconds(s.daily),nbBudget=seconds(s.normalBG),ebBudget=seconds(s.eventBG);
+ return {manual:Math.max(0,manual),budget,nbBudget,ebBudget,mBudget:budget-nbBudget-ebBudget};
+}
 function calculate(s){
- const song=SONGS[s.song], vals=[s.daily,s.normalBG,s.eventBG];
+ const song=SONGS[s.song];
  if(!song||![9,33,57,81,105,129,153,177,201,225].includes(s.period)||!Number.isInteger(s.eventSeconds)||s.eventSeconds<1||s.eventSeconds>599||!Number.isInteger(s.bonus)||s.bonus<0||s.bonus>9999)throw Error('イベント期間・楽曲・特攻値を確認してください。');
- if(vals.some(v=>!Number.isFinite(v)||v<0||v>24)||s.normalBG+s.eventBG>s.daily+1e-9)throw Error('通常曲・イベント曲バクグラの合計を1日のプレイ時間以内にしてください。');
  if(![24,26,28].includes(s.network))throw Error('回線速度を確認してください。');
- const factor=s.period/24*3600,budget=Math.floor(s.daily*factor+1e-7),nbBudget=Math.floor(s.normalBG*factor+1e-7),ebBudget=Math.floor(s.eventBG*factor+1e-7),mBudget=budget-nbBudget-ebBudget;
+ const {mBudget,nbBudget,ebBudget,budget}=timePlan(s);
  if(mBudget>0&&(!Array.isArray(s.accuracy)||s.accuracy.length!==6||s.accuracy.some(x=>!Number.isInteger(x)||x<0||x>100)||s.accuracy.reduce((a,b)=>a+b,0)!==100))throw Error('プレイ画面の精度を合計100%にしてください。');
  const nt=song[1]+s.network,nbt=song[1]+15,et=s.eventSeconds+s.network+1,ebt=s.eventSeconds+15;
  const ebTime=e=>e?e*ebt-15:0;
@@ -44,26 +52,41 @@ function calculate(s){
    if(c.b>0)bgSets++;
  }
  const usedNormal=mn*nt+usedNB,usedEvent=me*et+usedEB;
- return {normal:mn+bn,event:me+be,mn,bn,me,be,earned,rawEarned,spent,rem:inv,lost:rawEarned-earned,points:me*manualPt+be*bgPt,manualPt,bgPt,usedNormal,usedEvent,budget,idle:budget-usedNormal-usedEvent,sets,partialRuns,bgSets,mBudget,nbBudget,ebBudget,usedM,usedNB,usedEB};
+ return {normal:mn+bn,event:me+be,mn,bn,me,be,earned,rawEarned,spent,rem:inv,lost:rawEarned-earned,points:me*manualPt+be*bgPt,manualPt,bgPt,usedNormal,usedEvent,usedManualNormal:mn*nt,usedManualEvent:me*et,budget,idle:budget-usedNormal-usedEvent,sets,partialRuns,bgSets,mBudget,nbBudget,ebBudget,usedM,usedNB,usedEB};
 }
-if(typeof module!=='undefined')module.exports={calculate,defaults};
+if(typeof module!=='undefined')module.exports={calculate,defaults,timePlan};
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('ja-JP'),time=s=>Math.floor(s/3600)+'時間'+Math.floor(s%3600/60)+'分'+s%60+'秒';
  let state=defaults(),setup=false,storageOK=true;
- try{const old=JSON.parse(localStorage.getItem('nogifes_simple_v86')||'null');if(old){state={...state,period:old.period,song:old.song,eventSeconds:old.eventSeconds,bonus:old.bonus,network:old.network,accuracy:old.accuracy,daily:old.daily};setup=true;}const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){state={...state,...saved};setup=true;}}catch{}
- function save(){try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;}catch{storageOK=false;}$('saveNote').textContent=storageOK?'設定はこの端末に保存されます。':'設定を保存できませんでした。';}
+ try{
+   const saved=JSON.parse(localStorage.getItem(KEY)||'null');
+   if(saved){state={...state,...saved};setup=saved.initialized!==false;}
+   else{
+     const v90=JSON.parse(localStorage.getItem('nogifes_simple_v90')||'null');
+     const old=v90||JSON.parse(localStorage.getItem('nogifes_simple_v87')||localStorage.getItem('nogifes_simple_v86')||'null');
+     if(old){
+       const normalBG=old.normalBG??0,eventBG=old.eventBG??0;
+       const daily=v90?(Number.isFinite(old.manual)?old.manual+normalBG+eventBG:null):old.daily;
+       state={...state,period:old.period,song:old.song,eventSeconds:old.eventSeconds,bonus:old.bonus,network:old.network,accuracy:old.accuracy,daily,normalBG,eventBG,initialized:old.initialized!==false};
+       setup=state.initialized;
+     }
+   }
+ }catch{}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;}catch{storageOK=false;}$('saveNote').textContent=storageOK?'設定はこの端末に保存されます。':'設定を保存できませんでした。';return storageOK;}
  let page='play',previous='play';
  function show(next){if(next==='settings'&&page!=='settings')previous=page;page=next;for(const name of ['play','result','settings'])$(name).hidden=name!==next;document.querySelectorAll('[data-page]').forEach(b=>{const active=b.dataset.page===next;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});$('settingsButton').setAttribute('aria-expanded',String(next==='settings'));if(next==='result')renderResult();window.scrollTo(0,0);}
- function fill(){for(const k of ['period','song','bonus','network','daily','normalBG','eventBG'])$(k).value=state[k];$('eventMin').value=Math.floor(state.eventSeconds/60);$('eventSec').value=state.eventSeconds%60;state.accuracy.forEach((v,i)=>$('acc'+i).value=v);refresh();}
+ function fill(){for(const k of ['period','song','bonus','network','daily','normalBG','eventBG'])$(k).value=state[k];$('eventMin').value=state.eventSeconds>0?Math.floor(state.eventSeconds/60):'';$('eventSec').value=state.eventSeconds>0?state.eventSeconds%60:'';state.accuracy.forEach((v,i)=>$('acc'+i).value=v);refresh();}
  function refresh(){
-   const valid=[state.daily,state.normalBG,state.eventBG].every(v=>Number.isFinite(v)&&v>=0&&v<=24)&&state.normalBG+state.eventBG<=state.daily+1e-9;
-   const manual=state.daily-state.normalBG-state.eventBG;
-   $('manualLeft').textContent=valid?Number(Math.max(0,manual).toFixed(4))+'時間':'—';
-   $('sum').textContent=valid?time(Math.floor(state.period/24*state.daily*3600+1e-7)):'—';
-   $('playError').textContent=valid?'':'バクグラ時間の合計はプレイ時間以内にしてください。';
-   $('calculate').disabled=!valid;
-   $('accuracyArea').hidden=valid&&manual<=1e-9;
-   $('advanced').hidden=valid&&manual<=1e-9;
+   let plan=null,error='';
+   try{plan=timePlan(state);}catch(e){error=e.message;}
+   $('manualLeft').textContent=plan?Number(plan.manual.toFixed(4))+'時間':'—';
+   $('sum').textContent=plan?time(plan.budget):'—';
+   $('playError').textContent=error;
+   $('calculate').disabled=!plan;
+   // 精度は常に見える。手打ちが0時間なら入力を保持したまま計算には使わない。
+   $('accuracyArea').hidden=false;
+   $('advanced').hidden=false;
+   $('accuracyHint').textContent=plan?.manual===0?'手打ち0時間のため精度は計算対象外':'';
    const accuracyTotal=state.accuracy.reduce((a,b)=>a+b,0);$('accuracySum').textContent='合計 '+accuracyTotal+'%';$('accuracySum').style.color=accuracyTotal===100?'':'#a32a43';
    $('summary').textContent=state.period+'時間 · '+(SONGS[state.song]?.[0]||'未設定')+' · '+Math.floor(state.eventSeconds/60)+'分'+state.eventSeconds%60+'秒 · 特攻 '+state.bonus+'%';
  }
@@ -71,15 +94,24 @@ if(typeof document!=='undefined'){
    const r=calculate(state);
    $('error').textContent='';$('resultContent').hidden=false;
    $('total').textContent=fmt(r.points);$('avg').textContent=fmt(r.points*24/state.period)+' pt';
-   const values={normal:fmt(r.normal)+'回',event:fmt(r.event)+'回',rem:fmt(r.rem)+'個',earned:fmt(r.earned)+'個',spent:fmt(r.spent)+'個',lost:fmt(r.lost)+'個',sets:fmt(r.sets)+'セット ＋ '+r.partialRuns+'回',unitPt:fmt(r.manualPt)+' ／ '+fmt(r.bgPt)+' pt',normalTime:time(r.usedNormal),eventTime:time(r.usedEvent),idle:time(r.idle),manualRuns:r.mn+'／'+r.me+'回',bgRuns:r.bn+'／'+r.be+'回',manualTime:time(r.usedM)+' / '+time(r.mBudget),normalBGTime:time(r.usedNB)+' / '+time(r.nbBudget),eventBGTime:time(r.usedEB)+' / '+time(r.ebBudget)};
+   const values={normal:fmt(r.normal)+'回',event:fmt(r.event)+'回',rem:fmt(r.rem)+'個',earned:fmt(r.earned)+'個',spent:fmt(r.spent)+'個',lost:fmt(r.lost)+'個',sets:fmt(r.sets)+'セット ＋ '+r.partialRuns+'回',unitPt:fmt(r.manualPt)+' ／ '+fmt(r.bgPt)+' pt',normalTime:time(r.usedNormal),eventTime:time(r.usedEvent),idle:time(r.idle),manualRuns:r.mn+'／'+r.me+'回',bgRuns:r.bn+'／'+r.be+'回',manualNormalTime:time(r.usedManualNormal),manualEventTime:time(r.usedManualEvent),manualTime:time(r.usedM)+' / '+time(r.mBudget),normalBGTime:time(r.usedNB)+' / '+time(r.nbBudget),eventBGTime:time(r.usedEB)+' / '+time(r.ebBudget)};
    for(const [k,v] of Object.entries(values))$(k+'Out').textContent=v;
  }catch(e){$('resultContent').hidden=true;$('error').textContent=e.message;}}
- for(const k of ['period','song','bonus','network','daily','normalBG','eventBG'])$(k).addEventListener('change',e=>{state[k]=e.target.value===''?NaN:Number(e.target.value);save();refresh();});
+ for(const k of ['period','song','bonus','network','daily','normalBG','eventBG'])$(k).addEventListener(['daily','normalBG','eventBG'].includes(k)?'input':'change',e=>{state[k]=e.target.value===''?NaN:Number(e.target.value);save();refresh();});
  for(const k of ['eventMin','eventSec'])$(k).addEventListener('change',()=>{const m=Number($('eventMin').value),sec=Number($('eventSec').value);state.eventSeconds=Number.isInteger(m)&&m>=0&&m<=9&&Number.isInteger(sec)&&sec>=0&&sec<=59&&$('eventMin').value!==''&&$('eventSec').value!==''?m*60+sec:NaN;save();refresh();});
  for(let i=0;i<6;i++)$('acc'+i).addEventListener('change',e=>{state.accuracy[i]=Number(e.target.value);save();refresh();});
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>show(b.dataset.page));
  $('settingsButton').onclick=()=>show(page==='settings'?previous:'settings');
- $('settingsDone').onclick=()=>{try{calculate({...state,daily:0,normalBG:0,eventBG:0});$('settingsError').textContent='';save();show(previous);}catch(e){$('settingsError').textContent=e.message;}};
+ $('settingsDone').onclick=()=>{try{calculate({...state,daily:0,normalBG:0,eventBG:0});$('settingsError').textContent='';state.initialized=true;save();show(previous);}catch(e){$('settingsError').textContent=e.message;}};
  $('calculate').onclick=()=>{save();show('result');};
+ $('endEvent').onclick=()=>{
+   if(!confirm('イベントを終了しますか？現在のイベント設定と入力内容を初期化します。'))return;
+   const before=state;
+   state={...defaults(),song:-1,eventSeconds:0,bonus:null,daily:0,normalBG:0,eventBG:0,initialized:false};
+   if(!save()){state=before;$('settingsError').textContent='保存データを初期化できませんでした。';return;}
+   previous='play';$('settingsError').textContent='';$('error').textContent='';$('resultContent').hidden=true;
+   for(const d of document.querySelectorAll('#result details'))d.open=false;
+   fill();show('settings');
+ };
  fill();if(!setup)show('settings');else show('play');
 }
