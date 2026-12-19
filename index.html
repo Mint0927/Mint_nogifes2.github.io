@@ -1,0 +1,34 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#743ca5"><title>乃木フェス計算ツール</title><link rel="icon" href="icon-32.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="stylesheet" href="simple.css?v=89"><script>if(location.protocol.startsWith('http')){let l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l)}</script></head><body>
+<main>
+<header><h1>乃木フェス計算ツール</h1><button id="settingsButton" type="button" aria-label="設定画面" aria-expanded="false" title="設定"><span aria-hidden="true">⚙︎</span></button></header>
+<nav aria-label="画面切り替え" role="tablist"><button data-page="play" role="tab" aria-controls="play">プレイ</button><button data-page="result" role="tab" aria-controls="result">Result</button></nav>
+<section id="play" role="tabpanel" aria-label="プレイ">
+  <div class="summary" id="summary"></div>
+  <div class="card time-card">
+    <h2>プレイ時間 <span>1日あたり</span></h2>
+    <div class="time-fields">
+      <label for="daily">合計プレイ時間<span class="unit"><input id="daily" type="number" min="0" max="24" step="any" inputmode="decimal"><span>時間</span></span></label>
+      <label for="normalBG">通常曲バクグラ<span class="unit"><input id="normalBG" type="number" min="0" max="24" step="any" inputmode="decimal"><span>時間</span></span></label>
+      <label for="eventBG">イベント曲バクグラ<span class="unit"><input id="eventBG" type="number" min="0" max="24" step="any" inputmode="decimal"><span>時間</span></span></label>
+    </div>
+    <div class="manual-summary"><span>手打ち時間 <small>自動計算</small></span><strong id="manualLeft"></strong></div>
+    <div class="budget"><span>期間全体の計算時間</span><b id="sum"></b></div>
+    <p id="playError" role="alert"></p>
+  </div>
+  <div id="accuracyArea" class="card precision">
+    <div class="precision-head"><h2>手打ち精度</h2><span id="accuracySum" class="accuracy-sum">合計 100%</span></div>
+    <div class="acc">
+      <label for="acc0"><span>フルエク</span><span class="percent"><input id="acc0" type="number" min="0" max="100" step="10" inputmode="numeric"><span>%</span></span></label>
+      <label for="acc1"><span>フルコン</span><span class="percent"><input id="acc1" type="number" min="0" max="100" step="10" inputmode="numeric"><span>%</span></span></label>
+      <label for="acc2"><span>A</span><span class="percent"><input id="acc2" type="number" min="0" max="100" step="10" inputmode="numeric"><span>%</span></span></label>
+      <label for="acc3"><span>B</span><span class="percent"><input id="acc3" type="number" min="0" max="100" step="10" inputmode="numeric"><span>%</span></span></label>
+      <label for="acc4"><span>C</span><span class="percent"><input id="acc4" type="number" min="0" max="100" step="10" inputmode="numeric"><span>%</span></span></label>
+      <label for="acc5"><span>D</span><span class="percent"><input id="acc5" type="number" min="0" max="100" step="10" inputmode="numeric"><span>%</span></span></label>
+    </div>
+  </div>
+  <button id="calculate" class="primary">計算する</button>
+  <p class="screen-note">合計プレイ時間には休憩・睡眠などの未稼働時間を含めないでください。</p>
+</section>
+<section id="result" role="tabpanel" hidden><h2>イベント終了時の推定獲得pt</h2><p id="error" role="alert"></p><div id="resultContent"><div class="score"><strong id="total"></strong> pt</div><p class="average">24時間あたりの平均 <b id="avg"></b></p><div class="result-stats"><div><span>通常曲</span><b id="normalOut"></b></div><div><span>イベント曲</span><b id="eventOut"></b></div><div><span>残りアイテム</span><b id="remOut"></b></div></div><details><summary>詳細を見る</summary><div class="line"><span>114回セット＋端数</span><b id="setsOut"></b></div><div class="line"><span>イベント曲1回のpt（手打ち／BG）</span><b id="unitPtOut"></b></div><div class="line"><span>取得アイテム（上限適用後）</span><b id="earnedOut"></b></div><div class="line"><span>消費アイテム</span><b id="spentOut"></b></div><div class="line"><span>上限による取得ロス</span><b id="lostOut"></b></div><div class="line"><span>通常曲の合計時間</span><b id="normalTimeOut"></b></div><div class="line"><span>イベント曲の合計時間</span><b id="eventTimeOut"></b></div><div class="line"><span>手打ち回数（通常／イベント）</span><b id="manualRunsOut"></b></div><div class="line"><span>バクグラ回数（通常／イベント）</span><b id="bgRunsOut"></b></div><div class="time-detail"><span>手打ち（実行／設定）</span><b id="manualTimeOut"></b></div><div class="time-detail"><span>通常曲BG（実行／設定）</span><b id="normalBGTimeOut"></b></div><div class="time-detail"><span>イベント曲BG（実行／設定）</span><b id="eventBGTimeOut"></b></div><div class="line"><span>余り時間</span><b id="idleOut"></b></div></details><p class="hint">初日9時間・期間全体の概算。バクグラ時間はアイテム不足などで余る場合があります。</p></div></section>
+<section id="settings" hidden><h2>設定</h2><label>イベント期間<select id="period"><option value="225">225時間（10日間）</option><option value="201">201時間（9日間）</option><option value="177">177時間（8日間）</option><option value="153">153時間（7日間）</option><option value="129">129時間（6日間）</option><option value="105">105時間（5日間）</option><option value="81">81時間（4日間）</option><option value="57">57時間（3日間）</option><option value="33">33時間（2日間）</option><option value="9">9時間（1日間）</option></select></label><label>通常曲<select id="song"><option value="0">最後のTight Hug</option><option value="1">サヨナラの意味（向井葉月）</option><option value="2">三番目の風</option><option value="3">渋谷ブルース</option></select></label><div class="line"><span>イベント曲時間</span><div class="unit"><input id="eventMin" type="number" aria-label="分" min="0" max="9" step="1"> 分 <input id="eventSec" type="number" aria-label="秒" min="0" max="59" step="1"> 秒</div></div><label>特攻値<span class="unit"><input id="bonus" type="number" min="0" max="9999" step="1"> %</span></label><details id="advanced"><summary>回線速度（手打ち）</summary><label>回線速度<select id="network"><option value="24">速い（24秒）</option><option value="26">普通（26秒）</option><option value="28">遅い（28秒）</option></select></label></details><p id="settingsError" role="alert"></p><button class="primary" id="settingsDone">保存して戻る</button><p class="hint" id="saveNote">設定はこの端末に保存されます。</p></section>
+</main><script src="simple.js?v=89"></script></body></html>

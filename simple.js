@@ -1,0 +1,85 @@
+'use strict';
+const SONGS=[['最後のTight Hug',212,81],['サヨナラの意味（向井葉月セレモニー）',213,81],['三番目の風',214,81],['渋谷ブルース',200,75]];
+const TABLE={81:[930,898,868,836,806,774],75:[858,828,800,772,744,714]}, COST=875,CAP=99999,KEY='nogifes_simple_v87';
+const defaults=()=>({period:225,song:0,eventSeconds:140,bonus:0,network:26,accuracy:[100,0,0,0,0,0],daily:5,normalBG:0,eventBG:0});
+const pt=b=>1150*(1+b/100)+288;
+function calculate(s){
+ const song=SONGS[s.song], vals=[s.daily,s.normalBG,s.eventBG];
+ if(!song||![9,33,57,81,105,129,153,177,201,225].includes(s.period)||!Number.isInteger(s.eventSeconds)||s.eventSeconds<1||s.eventSeconds>599||!Number.isInteger(s.bonus)||s.bonus<0||s.bonus>9999)throw Error('イベント期間・楽曲・特攻値を確認してください。');
+ if(vals.some(v=>!Number.isFinite(v)||v<0||v>24)||s.normalBG+s.eventBG>s.daily+1e-9)throw Error('通常曲・イベント曲バクグラの合計を1日のプレイ時間以内にしてください。');
+ if(![24,26,28].includes(s.network))throw Error('回線速度を確認してください。');
+ const factor=s.period/24*3600,budget=Math.floor(s.daily*factor+1e-7),nbBudget=Math.floor(s.normalBG*factor+1e-7),ebBudget=Math.floor(s.eventBG*factor+1e-7),mBudget=budget-nbBudget-ebBudget;
+ if(mBudget>0&&(!Array.isArray(s.accuracy)||s.accuracy.length!==6||s.accuracy.some(x=>!Number.isInteger(x)||x<0||x>100)||s.accuracy.reduce((a,b)=>a+b,0)!==100))throw Error('プレイ画面の精度を合計100%にしてください。');
+ const nt=song[1]+s.network,nbt=song[1]+15,et=s.eventSeconds+s.network+1,ebt=s.eventSeconds+15;
+ const ebTime=e=>e?e*ebt-15:0;
+ const manualPt=pt(s.bonus+144),bgPt=pt(s.bonus),table=TABLE[song[2]];
+ const counts=Array(6).fill(0),gains=[];
+ function gainAt(index){
+   while(gains.length<=index){const turn=gains.length+1;let choice=-1,best=-Infinity;
+     for(let j=0;j<6;j++){if(s.accuracy[j]<=0)continue;const diff=turn*s.accuracy[j]-counts[j]*100;if(diff>best){best=diff;choice=j;}}
+     counts[choice]++;gains.push(table[choice]);}
+   return gains[index];
+ }
+ let mn=0,bn=0,me=0,be=0,earned=0,rawEarned=0,spent=0,inv=0,usedM=0,usedNB=0,usedEB=0,sets=0,partialRuns=0,bgSets=0;
+ // 期間全体の3つの時間枠を別々に維持。114回分を優先し、各セットでBGを先に割り当てる。
+ while(usedM+usedNB+usedEB<budget){
+   const rm=mBudget-usedM,rnb=nbBudget-usedNB,reb=ebBudget-usedEB,nbMax=Math.floor(rnb/nbt),ebMax=Math.floor((reb+15)/ebt);
+   let c=null;
+   for(let e=114;e>=1&&!c;e--){
+     for(let b=Math.min(e,ebMax);b>=0;b--){
+       const manualE=e-b,evM=manualE*et,evB=ebTime(b);
+       if(evM>rm||evB>reb)continue;
+       let stock=inv,normalB=0,normalM=0,raw=0;
+       while(stock<e*COST&&normalB<nbMax){raw+=table[5];stock=Math.min(CAP,stock+table[5]);normalB++;}
+       const maxM=Math.floor((rm-evM)/nt);
+       while(stock<e*COST&&normalM<maxM){const g=gainAt(mn+normalM);raw+=g;stock=Math.min(CAP,stock+g);normalM++;}
+       if(stock>=e*COST){c={e,b,manualE,normalB,normalM,raw,stock,evM,evB};break;}
+     }
+   }
+   if(!c)break;
+   earned+=c.stock-inv;rawEarned+=c.raw;spent+=c.e*COST;inv=c.stock-c.e*COST;
+   mn+=c.normalM;bn+=c.normalB;me+=c.manualE;be+=c.b;
+   usedM+=c.normalM*nt+c.evM;usedNB+=c.normalB*nbt;usedEB+=c.evB;
+   if(c.e===114)sets++;else partialRuns+=c.e;
+   if(c.b>0)bgSets++;
+ }
+ const usedNormal=mn*nt+usedNB,usedEvent=me*et+usedEB;
+ return {normal:mn+bn,event:me+be,mn,bn,me,be,earned,rawEarned,spent,rem:inv,lost:rawEarned-earned,points:me*manualPt+be*bgPt,manualPt,bgPt,usedNormal,usedEvent,budget,idle:budget-usedNormal-usedEvent,sets,partialRuns,bgSets,mBudget,nbBudget,ebBudget,usedM,usedNB,usedEB};
+}
+if(typeof module!=='undefined')module.exports={calculate,defaults};
+if(typeof document!=='undefined'){
+ const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('ja-JP'),time=s=>Math.floor(s/3600)+'時間'+Math.floor(s%3600/60)+'分'+s%60+'秒';
+ let state=defaults(),setup=false,storageOK=true;
+ try{const old=JSON.parse(localStorage.getItem('nogifes_simple_v86')||'null');if(old){state={...state,period:old.period,song:old.song,eventSeconds:old.eventSeconds,bonus:old.bonus,network:old.network,accuracy:old.accuracy,daily:old.daily};setup=true;}const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){state={...state,...saved};setup=true;}}catch{}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;}catch{storageOK=false;}$('saveNote').textContent=storageOK?'設定はこの端末に保存されます。':'設定を保存できませんでした。';}
+ let page='play',previous='play';
+ function show(next){if(next==='settings'&&page!=='settings')previous=page;page=next;for(const name of ['play','result','settings'])$(name).hidden=name!==next;document.querySelectorAll('[data-page]').forEach(b=>{const active=b.dataset.page===next;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});$('settingsButton').setAttribute('aria-expanded',String(next==='settings'));if(next==='result')renderResult();window.scrollTo(0,0);}
+ function fill(){for(const k of ['period','song','bonus','network','daily','normalBG','eventBG'])$(k).value=state[k];$('eventMin').value=Math.floor(state.eventSeconds/60);$('eventSec').value=state.eventSeconds%60;state.accuracy.forEach((v,i)=>$('acc'+i).value=v);refresh();}
+ function refresh(){
+   const valid=[state.daily,state.normalBG,state.eventBG].every(v=>Number.isFinite(v)&&v>=0&&v<=24)&&state.normalBG+state.eventBG<=state.daily+1e-9;
+   const manual=state.daily-state.normalBG-state.eventBG;
+   $('manualLeft').textContent=valid?Number(Math.max(0,manual).toFixed(4))+'時間':'—';
+   $('sum').textContent=valid?time(Math.floor(state.period/24*state.daily*3600+1e-7)):'—';
+   $('playError').textContent=valid?'':'バクグラ時間の合計はプレイ時間以内にしてください。';
+   $('calculate').disabled=!valid;
+   $('accuracyArea').hidden=valid&&manual<=1e-9;
+   $('advanced').hidden=valid&&manual<=1e-9;
+   const accuracyTotal=state.accuracy.reduce((a,b)=>a+b,0);$('accuracySum').textContent='合計 '+accuracyTotal+'%';$('accuracySum').style.color=accuracyTotal===100?'':'#a32a43';
+   $('summary').textContent=state.period+'時間 · '+(SONGS[state.song]?.[0]||'未設定')+' · '+Math.floor(state.eventSeconds/60)+'分'+state.eventSeconds%60+'秒 · 特攻 '+state.bonus+'%';
+ }
+ function renderResult(){try{
+   const r=calculate(state);
+   $('error').textContent='';$('resultContent').hidden=false;
+   $('total').textContent=fmt(r.points);$('avg').textContent=fmt(r.points*24/state.period)+' pt';
+   const values={normal:fmt(r.normal)+'回',event:fmt(r.event)+'回',rem:fmt(r.rem)+'個',earned:fmt(r.earned)+'個',spent:fmt(r.spent)+'個',lost:fmt(r.lost)+'個',sets:fmt(r.sets)+'セット ＋ '+r.partialRuns+'回',unitPt:fmt(r.manualPt)+' ／ '+fmt(r.bgPt)+' pt',normalTime:time(r.usedNormal),eventTime:time(r.usedEvent),idle:time(r.idle),manualRuns:r.mn+'／'+r.me+'回',bgRuns:r.bn+'／'+r.be+'回',manualTime:time(r.usedM)+' / '+time(r.mBudget),normalBGTime:time(r.usedNB)+' / '+time(r.nbBudget),eventBGTime:time(r.usedEB)+' / '+time(r.ebBudget)};
+   for(const [k,v] of Object.entries(values))$(k+'Out').textContent=v;
+ }catch(e){$('resultContent').hidden=true;$('error').textContent=e.message;}}
+ for(const k of ['period','song','bonus','network','daily','normalBG','eventBG'])$(k).addEventListener('change',e=>{state[k]=e.target.value===''?NaN:Number(e.target.value);save();refresh();});
+ for(const k of ['eventMin','eventSec'])$(k).addEventListener('change',()=>{const m=Number($('eventMin').value),sec=Number($('eventSec').value);state.eventSeconds=Number.isInteger(m)&&m>=0&&m<=9&&Number.isInteger(sec)&&sec>=0&&sec<=59&&$('eventMin').value!==''&&$('eventSec').value!==''?m*60+sec:NaN;save();refresh();});
+ for(let i=0;i<6;i++)$('acc'+i).addEventListener('change',e=>{state.accuracy[i]=Number(e.target.value);save();refresh();});
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>show(b.dataset.page));
+ $('settingsButton').onclick=()=>show(page==='settings'?previous:'settings');
+ $('settingsDone').onclick=()=>{try{calculate({...state,daily:0,normalBG:0,eventBG:0});$('settingsError').textContent='';save();show(previous);}catch(e){$('settingsError').textContent=e.message;}};
+ $('calculate').onclick=()=>{save();show('result');};
+ fill();if(!setup)show('settings');else show('play');
+}
