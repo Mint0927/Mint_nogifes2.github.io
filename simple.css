@@ -84,3 +84,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #fullBGNote{padding:0 4px}
 .result-mode{margin:0 0 7px;font-size:12px;font-weight:650;color:var(--purple-dark)}
 @media(max-height:700px) and (max-width:599px){.full-bg-toggle{min-height:33px;padding:6px 11px}.full-bg-toggle input{width:17px;height:17px}}
+
+.rank-settings{border-top:1px solid var(--line);padding-top:2px;margin-top:8px}
+.rank-lp{font-size:12px;color:var(--muted);margin-top:0}
+.rank-lp b{color:var(--purple-dark);font-size:14px}
+.cost-card{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.cost-total{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--purple-tint);color:var(--purple-dark);padding:10px 12px;border-radius:9px;margin-bottom:9px}
+.cost-total span{font-size:12px;font-weight:650}
+.cost-total strong{font-size:22px;font-variant-numeric:tabular-nums}
