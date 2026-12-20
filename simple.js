@@ -1,6 +1,6 @@
 'use strict';
 const SONGS=[['最後のTight Hug',212,81],['サヨナラの意味（向井葉月セレモニー）',213,81],['三番目の風',214,81],['渋谷ブルース',200,75]];
-const TABLE={81:[930,898,868,836,806,774],75:[858,828,800,772,744,714]}, COST=875,CAP=99999,DAILY_HOURS=24,KEY='nogifes_simple_v93';
+const TABLE={81:[930,898,868,836,806,774],75:[858,828,800,772,744,714]}, COST=875,CAP=99999,DAILY_HOURS=24,KEY='nogifes_simple_v94';
 const defaults=()=>({period:225,song:0,eventSeconds:140,bonus:0,network:26,accuracy:[100,0,0,0,0,0],normalBG:0,eventBG:0,fullBG:false});
 const pt=b=>1150*(1+b/100)+288;
 function timePlan(s){
@@ -26,11 +26,11 @@ function calculateFullBG(s){
  while(usedNB+usedEB<budget){
    const remaining=budget-usedNB-usedEB;
    let candidate=null;
-   // 114回セットを優先し、最後は可能な回数だけ消費する。
+   // 114回を優先。ただし上限を超える通常曲は実行せず、回数を減らしてイベント曲へ切り替える。
    for(let e=114;e>=1;e--){
      const n=Math.max(0,Math.ceil((e*COST-inv)/gain));
-     const stock=Math.min(CAP,inv+n*gain),normalTime=n*nbt,eventTime=e*ebt-15;
-     if(stock>=e*COST&&normalTime+eventTime<=remaining){
+     const stock=inv+n*gain,normalTime=n*nbt,eventTime=e*ebt-15;
+     if(stock<=CAP&&stock>=e*COST&&normalTime+eventTime<=remaining){
        candidate={e,n,stock,normalTime,eventTime};break;
      }
    }
@@ -68,9 +68,17 @@ function calculate(s){
        const manualE=e-b,evM=manualE*et,evB=ebTime(b);
        if(evM>rm||evB>reb)continue;
        let stock=inv,normalB=0,normalM=0,raw=0;
-       while(stock<e*COST&&normalB<nbMax){raw+=table[5];stock=Math.min(CAP,stock+table[5]);normalB++;}
+       while(stock<e*COST&&normalB<nbMax){
+         const g=table[5];
+         if(stock+g>CAP)break;
+         raw+=g;stock+=g;normalB++;
+       }
        const maxM=Math.floor((rm-evM)/nt);
-       while(stock<e*COST&&normalM<maxM){const g=gainAt(mn+normalM);raw+=g;stock=Math.min(CAP,stock+g);normalM++;}
+       while(stock<e*COST&&normalM<maxM){
+         const g=gainAt(mn+normalM);
+         if(stock+g>CAP)break;
+         raw+=g;stock+=g;normalM++;
+       }
        if(stock>=e*COST){c={e,b,manualE,normalB,normalM,raw,stock,evM,evB};break;}
      }
    }
@@ -92,10 +100,10 @@ if(typeof document!=='undefined'){
    const saved=JSON.parse(localStorage.getItem(KEY)||'null');
    if(saved){state={...state,...saved};setup=saved.initialized!==false;}
    else{
-     const old=JSON.parse(localStorage.getItem('nogifes_simple_v92')||localStorage.getItem('nogifes_simple_v91')||localStorage.getItem('nogifes_simple_v90')||localStorage.getItem('nogifes_simple_v87')||localStorage.getItem('nogifes_simple_v86')||'null');
+     const old=JSON.parse(localStorage.getItem('nogifes_simple_v93')||localStorage.getItem('nogifes_simple_v92')||localStorage.getItem('nogifes_simple_v91')||localStorage.getItem('nogifes_simple_v90')||localStorage.getItem('nogifes_simple_v87')||localStorage.getItem('nogifes_simple_v86')||'null');
      if(old){
        const normalBG=old.normalBG??0,eventBG=old.eventBG??0;
-       state={...state,period:old.period,song:old.song,eventSeconds:old.eventSeconds,bonus:old.bonus,network:old.network,accuracy:old.accuracy,normalBG,eventBG,initialized:old.initialized!==false};
+       state={...state,period:old.period,song:old.song,eventSeconds:old.eventSeconds,bonus:old.bonus,network:old.network,accuracy:old.accuracy,normalBG,eventBG,fullBG:old.fullBG===true,initialized:old.initialized!==false};
        setup=state.initialized;
      }
    }
